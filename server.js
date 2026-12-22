@@ -21,7 +21,7 @@ app.post("/api/generate", (_req, res) => {
 });
 
 app.get("*", (_req, res) => {
-  res.sendFile(path.join(__dirname, "public", "index.html"));
+res.sendFile(path.join(__dirname, "index.html"));  
 });
 
 app.listen(PORT, () => console.log(`Kavin AI Video Studio running on ${PORT}`));
