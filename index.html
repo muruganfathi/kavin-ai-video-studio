@@ -1,42 +1,290 @@
-<!doctype html>
+
+<!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#090b14">
 <title>Kavin AI Video Studio</title>
+
 <style>
-:root{--bg:#090b14;--panel:#111525;--panel2:#171d31;--line:#29314b;--text:#f4f6ff;--muted:#9aa4bf;--purple:#8b5cf6;--blue:#4f8cff;--cyan:#45d6e8}
-*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 75% 0%,#22204a 0,transparent 38%),var(--bg);color:var(--text);font:15px/1.5 Inter,system-ui,-apple-system,Segoe UI,sans-serif}
-button,input,textarea,select{font:inherit}.shell{max-width:1180px;margin:auto;padding:22px}.top{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:10px 0 24px}.brand{display:flex;align-items:center;gap:12px;font-weight:800;font-size:19px}.logo{width:42px;height:42px;border-radius:14px;background:linear-gradient(135deg,var(--purple),var(--blue),var(--cyan));display:grid;place-items:center;font-size:22px;box-shadow:0 8px 30px #7556ef55}.pill{border:1px solid var(--line);background:#151a2b;color:#c9d1e8;border-radius:99px;padding:8px 13px;font-size:12px}.hero{margin:12px 0 24px}.eyebrow{color:#b5a1ff;font-weight:700;letter-spacing:.13em;text-transform:uppercase;font-size:11px}.hero h1{font-size:clamp(30px,5vw,48px);line-height:1.08;margin:10px 0}.grad{background:linear-gradient(90deg,#c4a5ff,#7c9dff,#65e2ed);-webkit-background-clip:text;background-clip:text;color:transparent}.hero p{color:var(--muted);max-width:650px;margin:0}.layout{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(280px,.85fr);gap:18px}.card{background:linear-gradient(180deg,#151a2c,#101525);border:1px solid var(--line);border-radius:20px;padding:20px;box-shadow:0 18px 55px #0003}.card h2{font-size:17px;margin:0 0 16px}.tabs{display:flex;gap:8px;margin-bottom:18px}.tab{flex:1;border:1px solid var(--line);background:#0e1322;color:#aab4ce;padding:11px;border-radius:12px;cursor:pointer}.tab.active{color:white;border-color:#8b5cf6;background:linear-gradient(135deg,#5636a8,#263d82)}.label{display:block;color:#c5cce0;font-size:13px;font-weight:650;margin:16px 0 7px}textarea,select,.field{width:100%;border:1px solid #303954;background:#0b1020;color:#f4f6ff;border-radius:12px;padding:12px;outline:none}textarea{min-height:116px;resize:vertical}textarea:focus,select:focus{border-color:#8b5cf6}.row{display:grid;grid-template-columns:1fr 1fr;gap:12px}.upload{border:1px dashed #59658a;background:#0c1222;border-radius:14px;padding:18px;text-align:center;color:#b9c3dc;cursor:pointer}.upload strong{display:block;color:white;margin:5px}.upload input{display:none}.preview{display:none;margin-top:12px;max-width:100%;max-height:210px;border-radius:12px}.primary{width:100%;margin-top:18px;padding:14px;border:0;border-radius:13px;background:linear-gradient(100deg,#8b5cf6,#4f8cff);color:white;font-weight:800;cursor:pointer;box-shadow:0 10px 28px #6948df44}.primary:disabled{opacity:.6;cursor:not-allowed}.hint{font-size:12px;color:#8f9ab6;margin-top:10px}.screen{min-height:350px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;border:1px solid #29314b;border-radius:16px;background:radial-gradient(ellipse at 50% 30%,#28245a,#101526 65%);padding:22px}.screen-icon{font-size:48px;margin-bottom:12px}.screen h3{margin:0 0 7px}.screen p{color:var(--muted);max-width:320px;margin:0}.status{margin-top:15px;color:#d9cfff;font-size:13px}.features{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:18px}.feature{border:1px solid var(--line);background:#101627;border-radius:13px;padding:12px}.feature b{display:block;font-size:13px}.feature span{font-size:11px;color:var(--muted)}footer{color:#77819b;text-align:center;font-size:12px;padding:24px 0 8px}.notice{border:1px solid #67522b;background:#2a2113;color:#f4d69a;border-radius:12px;padding:11px 13px;font-size:12px;margin-top:14px}
-@media(max-width:800px){.shell{padding:16px}.layout{grid-template-columns:1fr}.features{grid-template-columns:1fr 1fr}.card{padding:16px}.top{padding-bottom:14px}}@media(max-width:420px){.row{grid-template-columns:1fr}.features{grid-template-columns:1fr 1fr}.pill{font-size:11px}}
+*{box-sizing:border-box}
+body{
+margin:0;
+background:#090b14;
+color:#fff;
+font-family:Arial,sans-serif;
+}
+.shell{max-width:1000px;margin:auto;padding:20px}
+header{display:flex;justify-content:space-between;align-items:center;padding:15px 0 30px}
+.brand{font-size:22px;font-weight:bold}
+.logo{color:#9b7aff}
+.pill{background:#171d31;padding:9px 13px;border-radius:20px;font-size:12px}
+.hero{margin-bottom:25px}
+.hero h1{font-size:38px;margin:10px 0}
+.grad{background:linear-gradient(90deg,#b78aff,#54a4ff);background-clip:text;color:transparent}
+.hero p{color:#9aa4bf;line-height:1.6}
+.layout{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.card{background:#141a2c;border:1px solid #29314b;border-radius:20px;padding:20px}
+h2{font-size:19px;margin-top:0}
+label{display:block;margin:17px 0 8px;color:#c5cce0;font-size:14px}
+textarea,select{
+width:100%;padding:14px;border-radius:12px;
+background:#0b1020;color:white;border:1px solid #303954;
+font-size:15px;
+}
+textarea{height:130px;resize:vertical}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+button{
+cursor:pointer;border:0;border-radius:12px;
+}
+.primary{
+width:100%;padding:16px;margin-top:20px;
+background:linear-gradient(100deg,#8b5cf6,#4f8cff);
+color:white;font-size:16px;font-weight:bold;
+}
+.primary:disabled{opacity:.5}
+.screen{
+min-height:300px;background:#0b1020;
+border:1px solid #29314b;border-radius:15px;
+display:flex;flex-direction:column;
+align-items:center;justify-content:center;
+padding:15px;text-align:center;
+}
+.screen p{color:#9aa4bf}
+#video{width:100%;max-height:420px;border-radius:12px;display:none}
+#download{display:none;color:#9dbaff;margin-top:15px}
+.status{color:#c5aaff;margin-top:15px;font-size:14px}
+.hint{font-size:12px;color:#929db7;margin-top:12px}
+.notice{background:#302515;color:#f5d69c;padding:12px;border-radius:10px;font-size:12px;margin-top:15px}
+footer{text-align:center;color:#8992aa;font-size:12px;padding:30px}
+@media(max-width:750px){
+.layout{grid-template-columns:1fr}
+.hero h1{font-size:32px}
+.shell{padding:15px}
+}
 </style>
 </head>
+
 <body>
 <div class="shell">
-<header class="top"><div class="brand"><div class="logo">✦</div><span>KAVIN <span class="grad">AI VIDEO</span></span></div><span class="pill">STUDIO · DEMO MODE</span></header>
-<section class="hero"><div class="eyebrow">Create beyond imagination</div><h1>Your ideas. <span class="grad">Moving pictures.</span></h1><p>Turn a text prompt or a photo into a video concept. Choose your format and prepare your generation request in one simple studio.</p></section>
-<main class="layout">
-<section class="card">
-<h2>✦ Create a video</h2>
-<div class="tabs"><button class="tab active" id="textTab" type="button">Text to Video</button><button class="tab" id="imageTab" type="button">Photo to Video</button></div>
-<div id="uploadWrap" style="display:none"><label class="label">Upload your photo</label><label class="upload" for="photo"><strong>＋ Choose an image</strong>JPG, PNG or WEBP</label><input id="photo" type="file" accept="image/png,image/jpeg,image/webp"><img id="preview" class="preview" alt="Selected photo preview"></div>
-<label class="label" for="prompt">Describe your video</label>
-<textarea id="prompt" placeholder="Example: A cinematic drone shot flying over a peaceful Tamil Nadu village at golden hour..."></textarea>
-<div class="row"><div><label class="label" for="ratio">Video format</label><select id="ratio"><option value="9:16">9:16 · Reels / Shorts</option><option value="16:9">16:9 · YouTube</option><option value="1:1">1:1 · Square</option></select></div><div><label class="label" for="duration">Duration</label><select id="duration"><option value="5">5 seconds</option><option value="8">8 seconds</option><option value="10">10 seconds</option></select></div></div>
-<button class="primary" id="generate" type="button">✦ Prepare Video</button>
-<div class="hint">Demo mode: this prepares your request only. No AI generation or payment happens yet.</div>
-<div class="notice">API connection will be added after the website design is tested. Never place your fal.ai secret key in this page.</div>
+
+<header>
+<div class="brand">✦ KAVIN <span class="logo">AI VIDEO</span></div>
+<div class="pill">AI VIDEO STUDIO</div>
+</header>
+
+<section class="hero">
+<div class="logo">CREATE BEYOND IMAGINATION</div>
+<h1>Your Ideas. <span class="grad">Moving Pictures.</span></h1>
+<p>Create AI videos from your text prompts using Kavin AI Video Studio.</p>
 </section>
-<section class="card"><h2>▣ Video preview</h2><div class="screen" id="screen"><div class="screen-icon">▹</div><h3>Your video will appear here</h3><p>Choose Text to Video or Photo to Video, add a prompt, then prepare your request.</p><div class="status" id="status">Waiting for your first idea…</div></div><div class="features"><div class="feature"><b>✧ AI Motion</b><span>Video generation</span></div><div class="feature"><b>▣ HD Ready</b><span>Format options</span></div><div class="feature"><b>◉ Simple Studio</b><span>Mobile friendly</span></div></div></section>
-</main>
-<footer>© 2026 Kavin AI Video Studio · Built for creative ideas</footer>
+
+<main class="layout">
+
+<section class="card">
+<h2>✦ Create AI Video</h2>
+
+<label for="prompt">Describe Your Video</label>
+<textarea id="prompt" placeholder="Example: A beautiful cinematic Tamil Nadu village sunrise, green fields, birds flying, realistic cinematic video."></textarea>
+
+<div class="row">
+<div>
+<label for="ratio">Video Format</label>
+<select id="ratio">
+<option value="9:16">9:16 Reels / Shorts</option>
+<option value="16:9">16:9 YouTube</option>
+<option value="1:1">1:1 Square</option>
+</select>
 </div>
+
+<div>
+<label for="duration">Duration</label>
+<select id="duration">
+<option value="5">5 Seconds</option>
+<option value="10">10 Seconds</option>
+</select>
+</div>
+</div>
+
+<label for="resolution">Video Quality</label>
+<select id="resolution">
+<option value="720p">720p HD</option>
+<option value="1080p">1080p Full HD</option>
+</select>
+
+<button class="primary" id="generate" onclick="generateVideo()">
+✦ Generate AI Video
+</button>
+
+<div class="hint">
+Your request will be sent securely to the AI video server.
+</div>
+
+<div class="notice">
+AI video generation requires an active fal.ai account and sufficient credits. API key stays on the server.
+</div>
+</section>
+
+<section class="card">
+<h2>▣ Video Preview</h2>
+
+<div class="screen" id="screen">
+<div style="font-size:48px">▶</div>
+<h3 id="videoTitle">Your Video Will Appear Here</h3>
+<p id="videoMessage">Enter your prompt and press Generate AI Video.</p>
+<div class="status" id="status">Waiting for your idea...</div>
+</div>
+
+<video id="video" controls playsinline></video>
+
+<a id="download" download="kavin-ai-video.mp4">
+⬇ Download Your Video
+</a>
+</section>
+
+</main>
+
+<footer>
+© 2026 Kavin AI Video Studio
+</footer>
+
+</div>
+
 <script>
-let mode='text';const textTab=document.getElementById('textTab'),imageTab=document.getElementById('imageTab'),uploadWrap=document.getElementById('uploadWrap'),photo=document.getElementById('photo'),preview=document.getElementById('preview'),prompt=document.getElementById('prompt'),status=document.getElementById('status'),screen=document.getElementById('screen');
-function setMode(next){mode=next;textTab.classList.toggle('active',mode==='text');imageTab.classList.toggle('active',mode==='image');uploadWrap.style.display=mode==='image'?'block':'none';prompt.placeholder=mode==='text'?'Describe the scene, subject, camera movement and visual style...':'Describe how the uploaded photo should move and come alive...';}
-textTab.onclick=()=>setMode('text');imageTab.onclick=()=>setMode('image');
-photo.onchange=()=>{const f=photo.files&&photo.files[0];if(!f)return;if(f.size>12*1024*1024){alert('Please choose an image smaller than 12 MB.');photo.value='';return;}preview.src=URL.createObjectURL(f);preview.style.display='block';};
-document.getElementById('generate').onclick=()=>{const p=prompt.value.trim();if(!p){alert('Please enter a video prompt.');return;}if(mode==='image'&&!photo.files.length){alert('Please upload a photo first.');return;}const ratio=document.getElementById('ratio').value,duration=document.getElementById('duration').value;status.textContent='Request prepared · '+(mode==='text'?'Text to Video':'Photo to Video')+' · '+ratio+' · '+duration+' seconds';screen.querySelector('h3').textContent='Your request is ready';screen.querySelector('p').textContent='The design is working in demo mode. Connect the secure backend and fal.ai API to generate a real video.';};
+let checking = false;
+
+const statusBox = document.getElementById("status");
+const generateButton = document.getElementById("generate");
+const video = document.getElementById("video");
+const download = document.getElementById("download");
+
+function showStatus(message){
+statusBox.textContent = message;
+}
+
+async function generateVideo(){
+
+if(checking)return;
+
+const prompt = document.getElementById("prompt").value.trim();
+const aspect_ratio = document.getElementById("ratio").value;
+const duration = document.getElementById("duration").value;
+const resolution = document.getElementById("resolution").value;
+
+if(!prompt){
+alert("Please enter your video prompt.");
+return;
+}
+
+checking = true;
+generateButton.disabled = true;
+generateButton.textContent = "Generating...";
+video.style.display = "none";
+download.style.display = "none";
+
+document.getElementById("videoTitle").textContent = "Preparing AI Video";
+document.getElementById("videoMessage").textContent =
+"Please wait. Your request is being sent to the AI server.";
+
+showStatus("Submitting your request...");
+
+try{
+
+const response = await fetch("/api/generate",{
+method:"POST",
+headers:{"Content-Type":"application/json"},
+body:JSON.stringify({
+prompt,
+aspect_ratio,
+duration,
+resolution
+})
+});
+
+const data = await response.json();
+
+if(!response.ok || !data.ok){
+throw new Error(data.message || "Video request failed.");
+}
+
+if(!data.request_id){
+throw new Error("Request ID not received.");
+}
+
+showStatus("Request submitted. AI video generation started...");
+
+await checkVideo(data.request_id);
+
+}catch(error){
+
+showStatus("Error: " + error.message);
+document.getElementById("videoTitle").textContent = "Generation Failed";
+document.getElementById("videoMessage").textContent = error.message;
+
+}finally{
+
+checking = false;
+generateButton.disabled = false;
+generateButton.textContent = "✦ Generate AI Video";
+
+}
+
+}
+
+async function checkVideo(id){
+
+let attempts = 0;
+const maxAttempts = 180;
+
+while(attempts < maxAttempts){
+
+await new Promise(resolve=>setTimeout(resolve,5000));
+
+const response = await fetch(
+"/api/status/" + encodeURIComponent(id)
+);
+
+const data = await response.json();
+
+if(!response.ok || !data.ok){
+throw new Error(data.message || "Status check failed.");
+}
+
+if(data.status === "COMPLETED"){
+
+if(!data.video){
+throw new Error("Video URL not found.");
+}
+
+video.src = data.video;
+video.style.display = "block";
+
+download.href = data.video;
+download.style.display = "inline-block";
+
+document.getElementById("videoTitle").textContent = "Your AI Video Is Ready!";
+document.getElementById("videoMessage").textContent = "Video generated successfully.";
+
+showStatus("Generation completed successfully!");
+
+return;
+}
+
+if(data.status === "FAILED"){
+throw new Error("AI video generation failed.");
+}
+
+showStatus("Generating video... Please wait (" + (attempts+1) + ")");
+
+attempts++;
+
+}
+
+throw new Error("Generation is taking longer than expected. Please check again later.");
+
+}
 </script>
-</body></html>
+
+</body>
+</html>
