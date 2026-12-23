@@ -9,12 +9,7 @@
 
 <style>
 *{box-sizing:border-box}
-body{
-margin:0;
-background:#090b14;
-color:#fff;
-font-family:Arial,sans-serif;
-}
+body{margin:0;background:#090b14;color:#fff;font-family:Arial,sans-serif}
 .shell{max-width:1000px;margin:auto;padding:20px}
 header{display:flex;justify-content:space-between;align-items:center;padding:15px 0 30px}
 .brand{font-size:22px;font-weight:bold}
@@ -28,35 +23,35 @@ header{display:flex;justify-content:space-between;align-items:center;padding:15p
 .card{background:#141a2c;border:1px solid #29314b;border-radius:20px;padding:20px}
 h2{font-size:19px;margin-top:0}
 label{display:block;margin:17px 0 8px;color:#c5cce0;font-size:14px}
-textarea,select{
+textarea,select,input[type=file]{
 width:100%;padding:14px;border-radius:12px;
 background:#0b1020;color:white;border:1px solid #303954;
-font-size:15px;
+font-size:14px
 }
 textarea{height:130px;resize:vertical}
 .row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-button{
-cursor:pointer;border:0;border-radius:12px;
-}
+button{cursor:pointer;border:0;border-radius:12px}
 .primary{
 width:100%;padding:16px;margin-top:20px;
 background:linear-gradient(100deg,#8b5cf6,#4f8cff);
-color:white;font-size:16px;font-weight:bold;
+color:white;font-size:16px;font-weight:bold
 }
-.primary:disabled{opacity:.5}
+.primary:disabled{opacity:.5;cursor:not-allowed}
 .screen{
 min-height:300px;background:#0b1020;
 border:1px solid #29314b;border-radius:15px;
 display:flex;flex-direction:column;
 align-items:center;justify-content:center;
-padding:15px;text-align:center;
+padding:15px;text-align:center
 }
 .screen p{color:#9aa4bf}
 #video{width:100%;max-height:420px;border-radius:12px;display:none}
 #download{display:none;color:#9dbaff;margin-top:15px}
 .status{color:#c5aaff;margin-top:15px;font-size:14px}
-.hint{font-size:12px;color:#929db7;margin-top:12px}
-.notice{background:#302515;color:#f5d69c;padding:12px;border-radius:10px;font-size:12px;margin-top:15px}
+.hint{font-size:12px;color:#929db7;margin-top:12px;line-height:1.6}
+.notice{background:#302515;color:#f5d69c;padding:12px;border-radius:10px;font-size:12px;margin-top:15px;line-height:1.5}
+.preview-images{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+.preview-images img{width:100%;height:120px;object-fit:cover;border-radius:10px;display:none}
 footer{text-align:center;color:#8992aa;font-size:12px;padding:30px}
 @media(max-width:750px){
 .layout{grid-template-columns:1fr}
@@ -77,7 +72,7 @@ footer{text-align:center;color:#8992aa;font-size:12px;padding:30px}
 <section class="hero">
 <div class="logo">CREATE BEYOND IMAGINATION</div>
 <h1>Your Ideas. <span class="grad">Moving Pictures.</span></h1>
-<p>Create AI videos from your text prompts using Kavin AI Video Studio.</p>
+<p>Create AI videos from text prompts and photos using Kavin AI Video Studio.</p>
 </section>
 
 <main class="layout">
@@ -87,6 +82,21 @@ footer{text-align:center;color:#8992aa;font-size:12px;padding:30px}
 
 <label for="prompt">Describe Your Video</label>
 <textarea id="prompt" placeholder="Example: A beautiful cinematic Tamil Nadu village sunrise, green fields, birds flying, realistic cinematic video."></textarea>
+
+<label for="image1">First Photo (Start Frame) - Optional</label>
+<input type="file" id="image1" accept="image/*">
+
+<label for="image2">Second Photo (End Frame) - Optional</label>
+<input type="file" id="image2" accept="image/*">
+
+<div class="preview-images">
+<img id="preview1" alt="First photo preview">
+<img id="preview2" alt="Second photo preview">
+</div>
+
+<div class="hint">
+Leave both photo fields empty for Text-to-Video. Upload one photo for Image-to-Video or two photos for Start-to-End Video.
+</div>
 
 <div class="row">
 <div>
@@ -110,7 +120,7 @@ footer{text-align:center;color:#8992aa;font-size:12px;padding:30px}
 <label for="resolution">Video Quality</label>
 <select id="resolution">
 <option value="720p">720p HD</option>
-<option value="1080p">1080p Full HD</option>
+<option value="480p">480p</option>
 </select>
 
 <button class="primary" id="generate" onclick="generateVideo()">
@@ -122,7 +132,7 @@ Your request will be sent securely to the AI video server.
 </div>
 
 <div class="notice">
-AI video generation requires an active fal.ai account and sufficient credits. API key stays on the server.
+AI video generation requires an active fal.ai account and sufficient credits. Your API key stays on the server.
 </div>
 </section>
 
@@ -159,130 +169,176 @@ const generateButton = document.getElementById("generate");
 const video = document.getElementById("video");
 const download = document.getElementById("download");
 
-function showStatus(message){
-statusBox.textContent = message;
+function showStatus(message) {
+  statusBox.textContent = message;
 }
 
-async function generateVideo(){
+function previewImage(inputId, previewId) {
+  const input = document.getElementById(inputId);
+  const preview = document.getElementById(previewId);
 
-if(checking)return;
+  input.addEventListener("change", function() {
+    const file = this.files[0];
 
-const prompt = document.getElementById("prompt").value.trim();
-const aspect_ratio = document.getElementById("ratio").value;
-const duration = document.getElementById("duration").value;
-const resolution = document.getElementById("resolution").value;
+    if (!file) {
+      preview.removeAttribute("src");
+      preview.style.display = "none";
+      return;
+    }
 
-if(!prompt){
-alert("Please enter your video prompt.");
-return;
+    if (!file.type.startsWith("image/")) {
+      alert("Please select a valid image file.");
+      this.value = "";
+      preview.style.display = "none";
+      return;
+    }
+
+    preview.src = URL.createObjectURL(file);
+    preview.style.display = "block";
+  });
 }
 
-checking = true;
-generateButton.disabled = true;
-generateButton.textContent = "Generating...";
-video.style.display = "none";
-download.style.display = "none";
+previewImage("image1", "preview1");
+previewImage("image2", "preview2");
 
-document.getElementById("videoTitle").textContent = "Preparing AI Video";
-document.getElementById("videoMessage").textContent =
-"Please wait. Your request is being sent to the AI server.";
+async function generateVideo() {
+  if (checking) return;
 
-showStatus("Submitting your request...");
+  const prompt = document.getElementById("prompt").value.trim();
+  const aspectRatio = document.getElementById("ratio").value;
+  const duration = document.getElementById("duration").value;
+  const resolution = document.getElementById("resolution").value;
 
-try{
+  const image1 = document.getElementById("image1").files[0];
+  const image2 = document.getElementById("image2").files[0];
 
-const response = await fetch("/api/generate",{
-method:"POST",
-headers:{"Content-Type":"application/json"},
-body:JSON.stringify({
-prompt,
-aspect_ratio,
-duration,
-resolution
-})
-});
+  if (!prompt) {
+    alert("Please enter your video prompt.");
+    return;
+  }
 
-const data = await response.json();
+  if (image2 && !image1) {
+    alert("Please upload the first photo before uploading the second photo.");
+    return;
+  }
 
-if(!response.ok || !data.ok){
-throw new Error(data.message || "Video request failed.");
+  if (image1 && image1.size > 30 * 1024 * 1024) {
+    alert("The first photo must be smaller than 30 MB.");
+    return;
+  }
+
+  if (image2 && image2.size > 30 * 1024 * 1024) {
+    alert("The second photo must be smaller than 30 MB.");
+    return;
+  }
+
+  checking = true;
+  generateButton.disabled = true;
+  generateButton.textContent = "Generating...";
+
+  video.style.display = "none";
+  video.removeAttribute("src");
+  download.style.display = "none";
+
+  document.getElementById("videoTitle").textContent = "Preparing AI Video";
+  document.getElementById("videoMessage").textContent =
+    "Please wait. Your request is being sent to the AI server.";
+
+  showStatus("Submitting your request...");
+
+  try {
+    const formData = new FormData();
+
+    formData.append("prompt", prompt);
+    formData.append("aspect_ratio", aspectRatio);
+    formData.append("duration", duration);
+    formData.append("resolution", resolution);
+
+    if (image1) formData.append("image1", image1);
+    if (image2) formData.append("image2", image2);
+
+    const response = await fetch("/api/generate", {
+      method: "POST",
+      body: formData
+    });
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(data.error || data.message || "Video request failed.");
+    }
+
+    const requestId = data.request_id || data.id;
+
+    if (!requestId) {
+      throw new Error("Request ID not received.");
+    }
+
+    showStatus("Request submitted. AI video generation started...");
+
+    await checkVideo(requestId);
+
+  } catch (error) {
+    showStatus("Error: " + error.message);
+    document.getElementById("videoTitle").textContent = "Generation Failed";
+    document.getElementById("videoMessage").textContent = error.message;
+
+  } finally {
+    checking = false;
+    generateButton.disabled = false;
+    generateButton.textContent = "✦ Generate AI Video";
+  }
 }
 
-if(!data.request_id){
-throw new Error("Request ID not received.");
-}
+async function checkVideo(id) {
+  let attempts = 0;
+  const maxAttempts = 180;
 
-showStatus("Request submitted. AI video generation started...");
+  while (attempts < maxAttempts) {
+    await new Promise(resolve => setTimeout(resolve, 5000));
 
-await checkVideo(data.request_id);
+    const response = await fetch(
+      "/api/status/" + encodeURIComponent(id)
+    );
 
-}catch(error){
+    const data = await response.json();
 
-showStatus("Error: " + error.message);
-document.getElementById("videoTitle").textContent = "Generation Failed";
-document.getElementById("videoMessage").textContent = error.message;
+    if (!response.ok) {
+      throw new Error(data.error || data.message || "Status check failed.");
+    }
 
-}finally{
+    if (data.status === "COMPLETED") {
+      const videoUrl = data.video_url || data.video?.url;
 
-checking = false;
-generateButton.disabled = false;
-generateButton.textContent = "✦ Generate AI Video";
+      if (!videoUrl) {
+        throw new Error("Video URL not found.");
+      }
 
-}
+      video.src = videoUrl;
+      video.style.display = "block";
 
-}
+      download.href = videoUrl;
+      download.style.display = "inline-block";
 
-async function checkVideo(id){
+      document.getElementById("videoTitle").textContent =
+        "Your AI Video Is Ready!";
 
-let attempts = 0;
-const maxAttempts = 180;
+      document.getElementById("videoMessage").textContent =
+        "Video generated successfully.";
 
-while(attempts < maxAttempts){
+      showStatus("Generation completed successfully!");
+      return;
+    }
 
-await new Promise(resolve=>setTimeout(resolve,5000));
+    if (data.status === "FAILED") {
+      throw new Error(data.error || "AI video generation failed.");
+    }
 
-const response = await fetch(
-"/api/status/" + encodeURIComponent(id)
-);
+    showStatus("Generating video... Please wait (" + (attempts + 1) + ")");
+    attempts++;
+  }
 
-const data = await response.json();
-
-if(!response.ok || !data.ok){
-throw new Error(data.message || "Status check failed.");
-}
-
-if(data.status === "COMPLETED"){
-
-if(!data.video){
-throw new Error("Video URL not found.");
-}
-
-video.src = data.video;
-video.style.display = "block";
-
-download.href = data.video;
-download.style.display = "inline-block";
-
-document.getElementById("videoTitle").textContent = "Your AI Video Is Ready!";
-document.getElementById("videoMessage").textContent = "Video generated successfully.";
-
-showStatus("Generation completed successfully!");
-
-return;
-}
-
-if(data.status === "FAILED"){
-throw new Error("AI video generation failed.");
-}
-
-showStatus("Generating video... Please wait (" + (attempts+1) + ")");
-
-attempts++;
-
-}
-
-throw new Error("Generation is taking longer than expected. Please check again later.");
-
+  throw new Error("Generation is taking longer than expected. Please try again later.");
 }
 </script>
 
