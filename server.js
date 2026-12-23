@@ -1,24 +1,49 @@
+
 const express = require("express");
 const path = require("path");
+const multer = require("multer");
 
 const app = express();
 const PORT = process.env.PORT || 3000;
 
-const FAL_MODEL = "bytedance/seedance-2.5/flash/text-to-video";
-const FAL_URL = `https://queue.fal.run/${FAL_MODEL}`;
+const TEXT_MODEL =
+  "bytedance/seedance-2.5/flash/text-to-video";
+
+const IMAGE_MODEL =
+  "bytedance/seedance-2.5/flash/image-to-video";
+
+const jobs = new Map();
+
+const falPromise = import("@fal-ai/client").then(({ fal }) => {
+  fal.config({ credentials: process.env.FAL_KEY });
+  return fal;
+});
 
 app.use(express.json({ limit: "15mb" }));
 app.use(express.static(path.join(__dirname, "public")));
 
-app.get("/api/health", (_req, res) => {
+const upload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 30 * 1024 * 1024 },
+  fileFilter: (req, file, cb) => {
+    const allowed = [
+      "image/jpeg",
+      "image/png",
+      "image/webp"
+    ];
+    cb(null, allowed.includes(file.mimetype));
+  }
+});
+
+app.get("/api/health", (req, res) => {
   res.json({
     ok: true,
     app: "Kavin AI Video Studio",
-    mode: "live"
+    mode: "Text + Image to Video"
   });
 });
 
-app.post("/api/generate", async (req, res) => {
+app.post("/api/generate", upload.single("photo"), async (req, res) => {
   try {
     if (!process.env.FAL_KEY) {
       return res.status(500).json({
@@ -28,57 +53,81 @@ app.post("/api/generate", async (req, res) => {
     }
 
     const {
-      prompt,
-      aspect_ratio = "9:16",
+      mode = "text",
+      prompt = "",
       duration = "5",
       resolution = "720p"
-    } = req.body;
+    } = req.body || {};
 
-    if (!prompt || !prompt.trim()) {
+    if (mode !== "text" && mode !== "image") {
+      return res.status(400).json({
+        ok: false,
+        message: "Invalid video mode."
+      });
+    }
+
+    if (!prompt.trim()) {
       return res.status(400).json({
         ok: false,
         message: "Please enter a video prompt."
       });
     }
 
-    const submit = await fetch(FAL_URL, {
-      method: "POST",
-      headers: {
-        "Authorization": `Key ${process.env.FAL_KEY}`,
-        "Content-Type": "application/json"
-      },
-      body: JSON.stringify({
+    const fal = await falPromise;
+
+    let model;
+    let input;
+
+    if (mode === "image") {
+      if (!req.file) {
+        return res.status(400).json({
+          ok: false,
+          message: "Please upload a photo."
+        });
+      }
+
+      model = IMAGE_MODEL;
+
+      const imageBlob = new Blob(
+        [req.file.buffer],
+        { type: req.file.mimetype }
+      );
+
+      const imageUrl = await fal.storage.upload(imageBlob);
+
+      input = {
+        image_url: imageUrl,
         prompt,
-        aspect_ratio,
         duration: String(duration),
         resolution,
         generate_audio: true,
         output_format: "mp4"
-      })
-    });
+      };
+    } else {
+      model = TEXT_MODEL;
 
-    const job = await submit.json();
-
-    if (!submit.ok) {
-      return res.status(submit.status).json({
-        ok: false,
-        message: job.detail || job.message || "Fal API request failed."
-      });
+      input = {
+        prompt,
+        duration: String(duration),
+        resolution,
+        aspect_ratio: req.body.aspect_ratio || "9:16",
+        generate_audio: true,
+        output_format: "mp4"
+      };
     }
 
-    const requestId = job.request_id;
+    const job = await fal.queue.submit(model, { input });
 
-    if (!requestId) {
-      return res.status(500).json({
-        ok: false,
-        message: "No request ID returned."
-      });
+    if (!job.request_id) {
+      throw new Error("No request ID returned from fal.ai.");
     }
+
+    jobs.set(job.request_id, model);
 
     res.json({
       ok: true,
       status: "queued",
-      request_id: requestId,
+      request_id: job.request_id,
       message: "Video generation started."
     });
 
@@ -92,36 +141,44 @@ app.post("/api/generate", async (req, res) => {
 
 app.get("/api/status/:id", async (req, res) => {
   try {
-    const headers = {
-      "Authorization": `Key ${process.env.FAL_KEY}`
-    };
+    const id = req.params.id;
+    const model = jobs.get(id);
 
-    const id = encodeURIComponent(req.params.id);
-
-    const statusResponse = await fetch(
-      `${FAL_URL}/requests/${id}/status`,
-      { headers }
-    );
-
-    const statusData = await statusResponse.json();
-
-    if (!statusResponse.ok) {
-      return res.status(statusResponse.status).json(statusData);
+    if (!model) {
+      return res.status(404).json({
+        ok: false,
+        message: "Job not found. Please submit again."
+      });
     }
 
-    if (statusData.status === "COMPLETED") {
-      const resultResponse = await fetch(
-        `${FAL_URL}/requests/${id}`,
-        { headers }
-      );
+    const fal = await falPromise;
 
-      const result = await resultResponse.json();
+    const statusData = await fal.queue.status(model, {
+      requestId: id,
+      logs: true
+    });
+
+    if (statusData.status === "COMPLETED") {
+      const result = await fal.queue.result(model, {
+        requestId: id
+      });
+
+      jobs.delete(id);
 
       return res.json({
         ok: true,
         status: "COMPLETED",
-        video: result.video?.url || null,
-        result
+        video: result.data.video?.url || null
+      });
+    }
+
+    if (statusData.status === "FAILED") {
+      jobs.delete(id);
+
+      return res.json({
+        ok: false,
+        status: "FAILED",
+        message: "Video generation failed."
       });
     }
 
@@ -138,10 +195,10 @@ app.get("/api/status/:id", async (req, res) => {
   }
 });
 
-app.get("*", (_req, res) => {
+app.get("*", (req, res) => {
   res.sendFile(path.join(__dirname, "index.html"));
 });
 
 app.listen(PORT, () => {
-  console.log(`Kavin AI Video Studio running on ${PORT}`);
+  console.log("Kavin AI Video Studio running on port " + PORT);
 });
