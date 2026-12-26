@@ -2,13 +2,22 @@
 const express = require("express");
 const multer = require("multer");
 const path = require("path");
+const fs = require("fs");
+const crypto = require("crypto");
 const { File } = require("node:buffer");
+const { execFile } = require("child_process");
+const { promisify } = require("util");
 
 const app = express();
 const PORT = process.env.PORT || 3000;
+const runFile = promisify(execFile);
+const ffmpegPath = require("ffmpeg-static");
+
+const outputDir = path.join(__dirname, "generated");
+fs.mkdirSync(outputDir, { recursive: true });
 
 app.use(express.json());
-app.use(express.static(__dirname));
+app.use("/generated", express.static(outputDir));
 
 const upload = multer({
   storage: multer.memoryStorage(),
@@ -23,19 +32,192 @@ const jobs = new Map();
 
 async function getFal() {
   if (!process.env.FAL_KEY) {
-    throw new Error("FAL_KEY is not configured in Render Environment.");
+    throw new Error("FAL_KEY is not configured in Render.");
   }
 
   if (!falClient) {
     const module = await import("@fal-ai/client");
     falClient = module.fal;
-
     falClient.config({
       credentials: process.env.FAL_KEY
     });
   }
 
   return falClient;
+}
+
+function wait(ms) {
+  return new Promise(resolve => setTimeout(resolve, ms));
+}
+
+async function downloadVideo(url, destination) {
+  const response = await fetch(url);
+
+  if (!response.ok) {
+    throw new Error("Unable to download generated video.");
+  }
+
+  const buffer = Buffer.from(await response.arrayBuffer());
+  fs.writeFileSync(destination, buffer);
+}
+
+async function generateClip(fal, model, input) {
+  const submitted = await fal.queue.submit(model, { input });
+  const requestId = submitted.request_id;
+
+  for (let attempt = 0; attempt < 360; attempt++) {
+    const status = await fal.queue.status(model, {
+      requestId,
+      logs: false
+    });
+
+    if (status.status === "COMPLETED") {
+      const result = await fal.queue.result(model, {
+        requestId
+      });
+
+      if (!result.data.video?.url) {
+        throw new Error("Video URL was not returned.");
+      }
+
+      return result.data.video.url;
+    }
+
+    if (status.status === "FAILED") {
+      throw new Error("Video clip generation failed.");
+    }
+
+    await wait(5000);
+  }
+
+  throw new Error("Video generation timed out.");
+}
+
+async function processJob(jobId, prompt, duration, resolution, aspectRatio, files) {
+  const job = jobs.get(jobId);
+
+  try {
+    const fal = await getFal();
+
+    const textModel =
+      "bytedance/seedance-2.5/flash/text-to-video";
+
+    const imageModel =
+      "bytedance/seedance-2.5/flash/image-to-video";
+
+    const clipDurations =
+      duration === 10 ? [10] : Array(duration / 30).fill(30);
+
+    let imageUrl = null;
+    let endImageUrl = null;
+
+    if (duration === 10 && files.image1?.[0]) {
+      const image = files.image1[0];
+
+      imageUrl = await fal.storage.upload(
+        new File([image.buffer], image.originalname, {
+          type: image.mimetype
+        })
+      );
+    }
+
+    if (duration === 10 && files.image2?.[0]) {
+      const image = files.image2[0];
+
+      endImageUrl = await fal.storage.upload(
+        new File([image.buffer], image.originalname, {
+          type: image.mimetype
+        })
+      );
+    }
+
+    const clipPaths = [];
+
+    for (let i = 0; i < clipDurations.length; i++) {
+      job.progress = Math.round(
+        (i / clipDurations.length) * 90
+      );
+
+      job.message =
+        `Generating clip ${i + 1} of ${clipDurations.length}`;
+
+      let model = textModel;
+
+      const input = {
+        prompt,
+        duration: String(clipDurations[i]),
+        resolution,
+        aspect_ratio: aspectRatio,
+        generate_audio: true
+      };
+
+      if (duration === 10 && imageUrl) {
+        model = imageModel;
+        input.image_url = imageUrl;
+
+        if (endImageUrl) {
+          input.end_image_url = endImageUrl;
+        }
+      }
+
+      const videoUrl = await generateClip(fal, model, input);
+
+      const clipPath = path.join(
+        outputDir,
+        `${jobId}-clip-${i}.mp4`
+      );
+
+      await downloadVideo(videoUrl, clipPath);
+      clipPaths.push(clipPath);
+    }
+
+    job.message = "Joining video clips...";
+    job.progress = 95;
+
+    if (!ffmpegPath) {
+      throw new Error("FFmpeg is not available.");
+    }
+
+    const listPath = path.join(outputDir, `${jobId}-list.txt`);
+    const outputPath = path.join(outputDir, `${jobId}.mp4`);
+
+    const listContent = clipPaths
+      .map(file => `file '${file.replace(/'/g, "'\\''")}'`)
+      .join("\n");
+
+    fs.writeFileSync(listPath, listContent);
+
+    await runFile(ffmpegPath, [
+      "-y",
+      "-f", "concat",
+      "-safe", "0",
+      "-i", listPath,
+      "-c:v", "libx264",
+      "-preset", "veryfast",
+      "-crf", "23",
+      "-c:a", "aac",
+      "-b:a", "128k",
+      "-movflags", "+faststart",
+      outputPath
+    ]);
+
+    for (const file of [...clipPaths, listPath]) {
+      if (fs.existsSync(file)) {
+        fs.unlinkSync(file);
+      }
+    }
+
+    job.status = "COMPLETED";
+    job.progress = 100;
+    job.message = "Your video is ready.";
+    job.video_url = `/generated/${jobId}.mp4`;
+
+  } catch (error) {
+    console.error("Video job error:", error);
+
+    job.status = "FAILED";
+    job.message = error.message || "Video generation failed.";
+  }
 }
 
 app.get("/", (req, res) => {
@@ -50,10 +232,8 @@ app.post(
   ]),
   async (req, res) => {
     try {
-      const fal = await getFal();
-
       const prompt = String(req.body.prompt || "").trim();
-      const duration = String(req.body.duration || "5");
+      const duration = Number(req.body.duration || 10);
       const resolution = String(req.body.resolution || "720p");
       const aspectRatio = String(req.body.aspect_ratio || "9:16");
 
@@ -63,15 +243,15 @@ app.post(
         });
       }
 
-      if (!/^(4|5|6|7|8|9|10|11|12|13|14|15|16|17|18|19|20|21|22|23|24|25|26|27|28|29|30)$/.test(duration)) {
+      if (![10, 60, 180].includes(duration)) {
         return res.status(400).json({
-          error: "Duration must be between 4 and 30 seconds."
+          error: "Choose 10, 60 or 180 seconds."
         });
       }
 
       if (!["480p", "720p"].includes(resolution)) {
         return res.status(400).json({
-          error: "Resolution must be 480p or 720p."
+          error: "Invalid resolution."
         });
       }
 
@@ -81,131 +261,69 @@ app.post(
         });
       }
 
-      const files = req.files || {};
-      const firstImage = files.image1?.[0];
-      const secondImage = files.image2?.[0];
-
-      let model;
-      let input;
-
-      if (firstImage) {
-        model = "bytedance/seedance-2.5/flash/image-to-video";
-
-        const firstFile = new File(
-          [firstImage.buffer],
-          firstImage.originalname,
-          { type: firstImage.mimetype }
-        );
-
-        const firstUrl = await fal.storage.upload(firstFile);
-
-        input = {
-          prompt,
-          image_url: firstUrl,
-          duration,
-          resolution,
-          generate_audio: true
-        };
-
-        if (secondImage) {
-          const secondFile = new File(
-            [secondImage.buffer],
-            secondImage.originalname,
-            { type: secondImage.mimetype }
-          );
-
-          const secondUrl = await fal.storage.upload(secondFile);
-          input.end_image_url = secondUrl;
-        }
-      } else {
-        model = "bytedance/seedance-2.5/flash/text-to-video";
-
-        input = {
-          prompt,
-          duration,
-          resolution,
-          aspect_ratio: aspectRatio,
-          generate_audio: true
-        };
+      // Explicit confirmation is required before any paid API request.
+      if (req.body.confirm_cost !== "YES") {
+        return res.status(402).json({
+          error: "Cost confirmation required. No video was generated."
+        });
       }
 
-      const result = await fal.queue.submit(model, { input });
+      if (!process.env.FAL_KEY) {
+        return res.status(500).json({
+          error: "FAL_KEY is not configured in Render."
+        });
+      }
 
-      jobs.set(result.request_id, {
-        model,
-        createdAt: Date.now()
+      const jobId = crypto.randomUUID();
+
+      jobs.set(jobId, {
+        status: "PROCESSING",
+        progress: 0,
+        message: "Starting video generation...",
+        video_url: null
       });
 
-      return res.json({
+      res.json({
         success: true,
-        id: result.request_id,
-        request_id: result.request_id,
+        id: jobId,
         message: "Video generation started."
       });
 
-    } catch (error) {
-      console.error("Generation error:", error);
+      processJob(
+        jobId,
+        prompt,
+        duration,
+        resolution,
+        aspectRatio,
+        req.files || {}
+      );
 
-      return res.status(500).json({
+    } catch (error) {
+      console.error("Generate error:", error);
+
+      res.status(500).json({
         error: error.message || "Video generation failed."
       });
     }
   }
 );
 
-app.get("/api/status/:id", async (req, res) => {
-  try {
-    const fal = await getFal();
-    const id = req.params.id;
-    const job = jobs.get(id);
+app.get("/api/status/:id", (req, res) => {
+  const job = jobs.get(req.params.id);
 
-    if (!job) {
-      return res.status(404).json({
-        error: "Video request not found. Please generate again."
-      });
-    }
-
-    const status = await fal.queue.status(job.model, {
-      requestId: id,
-      logs: true
-    });
-
-    if (status.status === "COMPLETED") {
-      const result = await fal.queue.result(job.model, {
-        requestId: id
-      });
-
-      jobs.delete(id);
-
-      return res.json({
-        status: "COMPLETED",
-        video: result.data.video,
-        video_url: result.data.video?.url,
-        result: result.data
-      });
-    }
-
-    if (status.status === "FAILED") {
-      jobs.delete(id);
-
-      return res.json({
-        status: "FAILED",
-        error: "Video generation failed."
-      });
-    }
-
-    return res.json({
-      status: status.status,
-      message: "Video is being generated."
-    });
-
-  } catch (error) {
-    console.error("Status check error:", error);
-
-    return res.status(500).json({
-      error: error.message || "Unable to check video status."
+  if (!job) {
+    return res.status(404).json({
+      error: "Video job not found."
     });
   }
+
+  res.json({
+    status: job.status,
+    progress: job.progress,
+    message: job.message,
+    video_url: job.video_url,
+    video: job.video_url ? { url: job.video_url } : null
+  });
 });
 
 app.listen(PORT, () => {
