@@ -368,6 +368,78 @@ async function checkVideo(id) {
   throw new Error("Generation is taking longer than expected. Please check the server.");
 }
 </script>
+<section class="card" id="authBox">
+  <h2>👤 Kavin AI Account</h2>
 
+  <input id="email" type="email" placeholder="Email Address">
+  <input id="password" type="password" placeholder="Password">
+
+  <button class="primary" onclick="emailLogin()">Login</button>
+  <button class="primary" onclick="emailRegister()">Create Account</button>
+  <button onclick="emailLogout()">Logout</button>
+
+  <p id="authMessage">Please login to continue.</p>
+</section>
+  <script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+import {
+  getAuth,
+  createUserWithEmailAndPassword,
+  signInWithEmailAndPassword,
+  signOut,
+  onAuthStateChanged
+} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+
+const firebaseConfig = {
+  apiKey:"AIzaSyDEHNdVnr0_mJPDrIch42y-uyu4raIoE5Y", 
+  authDomain: "kavin-ai-video-studio.firebaseapp.com",
+  projectId: "kavin-ai-video-studio",
+  storageBucket: "kavin-ai-video-studio.firebasestorage.app",
+  messagingSenderId: "264518977742",
+  appId: "1:264518977742:web:ac6990528230a1b2c6689f"
+};
+
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+
+const msg = document.getElementById("authMessage");
+
+window.emailRegister = async function () {
+  try {
+    await createUserWithEmailAndPassword(
+      auth,
+      document.getElementById("email").value,
+      document.getElementById("password").value
+    );
+    msg.textContent = "Account created successfully!";
+  } catch (e) {
+    msg.textContent = e.message;
+  }
+};
+
+window.emailLogin = async function () {
+  try {
+    await signInWithEmailAndPassword(
+      auth,
+      document.getElementById("email").value,
+      document.getElementById("password").value
+    );
+    msg.textContent = "Login successful!";
+  } catch (e) {
+    msg.textContent = e.message;
+  }
+};
+
+window.emailLogout = async function () {
+  await signOut(auth);
+  msg.textContent = "Logged out.";
+};
+
+onAuthStateChanged(auth, user => {
+  msg.textContent = user
+    ? "Logged in: " + user.email
+    : "Please login to continue.";
+});
+</script>
 </body>
 </html>
