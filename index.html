@@ -368,7 +368,7 @@ async function checkVideo(id) {
   throw new Error("Generation is taking longer than expected. Please check the server.");
 }
 </script>
-<section class="card" id="authBox">
+<section class="card" id="authBox" style="position:fixed;inset:0;z-index:99999;display:flex;flex-direction:column;justify-content:center;align-items:center;background:#080d1c;padding:25px;overflow:auto;">
   <h2>👤 Kavin AI Account</h2>
 
   <input id="email" type="email" placeholder="Email Address">
@@ -439,6 +439,9 @@ onAuthStateChanged(auth, user => {
   msg.textContent = user
     ? "Logged in: " + user.email
     : "Please login to continue.";
+
+  document.getElementById("authBox").style.display =
+    user ? "none" : "flex";
 });
 </script>
 </body>
