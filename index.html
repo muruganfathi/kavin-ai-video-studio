@@ -154,6 +154,40 @@ AI video generation requires an active fal.ai account and sufficient credits. Yo
 </a>
 </section>
 
+
+<section class="card" id="songMaker" style="grid-column:1/-1">
+  <h2>♫ Kavin AI Song Maker</h2>
+  <p class="hint">Create original songs with AI lyrics, music and vocals.</p>
+  <label for="songTheme">Song topic / idea</label>
+  <textarea id="songTheme" placeholder="Example: A beautiful Tamil love song about a village romance under the moonlight."></textarea>
+  <div class="row">
+    <div><label for="songLanguage">Language</label>
+      <select id="songLanguage"><option value="Tamil">Tamil</option><option value="English">English</option><option value="Tamil and English">Tamil + English</option></select>
+    </div>
+    <div><label for="songGender">Singer voice</label>
+      <select id="songGender"><option value="female">Female</option><option value="male">Male</option></select>
+    </div>
+  </div>
+  <label for="songStyle">Music style / mood</label>
+  <select id="songStyle">
+    <option value="Tamil film melody, romantic, soft piano and strings">Love Melody</option>
+    <option value="Tamil emotional sad melody, soulful vocals">Sad Song</option>
+    <option value="Tamil kuthu folk dance, energetic percussion">Kuthu / Folk</option>
+    <option value="Tamil devotional music, peaceful traditional instruments">Devotional</option>
+    <option value="Tamil gaana folk song, lively street percussion">Gaana</option>
+    <option value="Tamil soft melody, acoustic guitar">Acoustic</option>
+  </select>
+  <button class="primary" id="generateSong" onclick="generateSong()">♫ Generate Lyrics + Music + Voice</button>
+  <div class="notice">Estimated fal.ai cost: about $0.054 per song (AI lyrics $0.009 + song with lyrics $0.045), before taxes or other charges. You must confirm before a paid request is sent.</div>
+  <div class="hint" id="songStatus">Your AI song will appear below.</div>
+  <div id="songResult" style="display:none;margin-top:15px">
+    <h3 id="songTitle">Your song is ready</h3>
+    <pre id="songLyrics" style="white-space:pre-wrap;color:#d4d9e8;font:14px/1.6 Arial"></pre>
+    <audio id="songAudio" controls style="width:100%"></audio>
+    <a id="songDownload" download="kavin-ai-song.mp3" style="display:inline-block;color:#9dbaff;margin-top:12px">⬇ Download MP3</a>
+  </div>
+</section>
+
 </main>
 
 <footer>
@@ -367,6 +401,50 @@ async function checkVideo(id) {
 
   throw new Error("Generation is taking longer than expected. Please check the server.");
 }
+
+async function generateSong() {
+  const theme = document.getElementById("songTheme").value.trim();
+  const language = document.getElementById("songLanguage").value;
+  const gender = document.getElementById("songGender").value;
+  const style = document.getElementById("songStyle").value;
+  const btn = document.getElementById("generateSong");
+  const status = document.getElementById("songStatus");
+  if (!theme) { alert("Please enter your song idea."); return; }
+  const approved = confirm("KAVIN AI SONG MAKER\\n\\nAI lyrics + song + vocal\\nEstimated cost: $0.054 USD per song (before taxes)\\n\\nDo you approve this paid generation request?");
+  if (!approved) { status.textContent = "Cancelled. No request was sent."; return; }
+  btn.disabled = true; btn.textContent = "Creating your song...";
+  status.textContent = "Generating lyrics and music. Please wait...";
+  document.getElementById("songResult").style.display = "none";
+  try {
+    const response = await fetch("/api/song/generate", {
+      method:"POST", headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({theme,language,gender,style,confirm_cost:"YES"})
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || "Song request failed.");
+    if (!data.id) throw new Error("Song job ID was not returned.");
+    for (let i=0; i<360; i++) {
+      await new Promise(resolve => setTimeout(resolve,5000));
+      const r = await fetch("/api/song/status/" + encodeURIComponent(data.id));
+      const d = await r.json();
+      if (!r.ok) throw new Error(d.error || "Could not check song status.");
+      status.textContent = d.message || "Generating...";
+      if (d.status === "COMPLETED") {
+        document.getElementById("songTitle").textContent = d.title || "Your AI Song";
+        document.getElementById("songLyrics").textContent = d.lyrics || "";
+        document.getElementById("songAudio").src = d.audio_url;
+        document.getElementById("songDownload").href = d.audio_url;
+        document.getElementById("songResult").style.display = "block";
+        status.textContent = "Your song is ready!";
+        return;
+      }
+      if (d.status === "FAILED") throw new Error(d.message || "Song generation failed.");
+    }
+    throw new Error("Song generation is taking longer than expected. Check again later.");
+  } catch(e) { status.textContent = "Error: " + e.message; }
+  finally { btn.disabled = false; btn.textContent = "♫ Generate Lyrics + Music + Voice"; }
+}
+
 </script>
 <section class="card" id="authBox" style="position:fixed;inset:0;z-index:99999;display:flex;flex-direction:column;justify-content:center;align-items:center;background:#080d1c;padding:25px;overflow:auto;">
   <h2>👤 Kavin AI Account</h2>

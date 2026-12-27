@@ -326,6 +326,137 @@ app.get("/api/status/:id", (req, res) => {
   });
 });
 
+
+// Kavin AI Song Maker (Mureka via fal.ai)
+const songJobs = new Map();
+const songRequestTimes = new Map();
+function songRateLimited(ip) {
+  const now = Date.now();
+  const recent = (songRequestTimes.get(ip) || []).filter(t => now - t < 60 * 60 * 1000);
+  if (recent.length >= 5) {
+    songRequestTimes.set(ip, recent);
+    return true;
+  }
+  recent.push(now);
+  songRequestTimes.set(ip, recent);
+  return false;
+}
+const LYRICS_MODEL = "mureka/api/generate/lyrics";
+const SONG_MODEL = "mureka/v9/generate/song";
+
+async function waitForFalResult(fal, model, requestId, maxAttempts = 240) {
+  for (let i = 0; i < maxAttempts; i++) {
+    const status = await fal.queue.status(model, { requestId, logs: false });
+    if (status.status === "COMPLETED") {
+      const result = await fal.queue.result(model, { requestId });
+      return result.data;
+    }
+    if (status.status === "FAILED") {
+      throw new Error("AI provider reported that generation failed.");
+    }
+    await wait(5000);
+  }
+  throw new Error("AI generation timed out.");
+}
+
+async function processSongJob(jobId, theme, language, gender, style) {
+  const job = songJobs.get(jobId);
+  try {
+    const fal = await getFal();
+    job.message = "Writing your song lyrics...";
+    const lyricSubmit = await fal.queue.submit(LYRICS_MODEL, {
+      input: {
+        prompt: `Write original ${language} song lyrics. Theme: ${theme}. Include a suitable title and clear verse/chorus structure.`
+      }
+    });
+    const lyricData = await waitForFalResult(fal, LYRICS_MODEL, lyricSubmit.request_id);
+    const lyrics = String(lyricData.lyrics || "").trim();
+    const title = String(lyricData.title || "Kavin AI Song").trim();
+    if (!lyrics) throw new Error("AI lyrics were not returned.");
+
+    job.title = title;
+    job.lyrics = lyrics;
+    job.message = "Lyrics ready. Creating music and vocals...";
+
+    const songSubmit = await fal.queue.submit(SONG_MODEL, {
+      input: {
+        lyrics: lyrics.slice(0, 5000),
+        prompt: `${language} song. ${style}. Clear natural ${language} pronunciation.`,
+        gender,
+        num_outputs: 1,
+        output_format: "mp3",
+        enable_safety_checker: true
+      }
+    });
+    const songData = await waitForFalResult(fal, SONG_MODEL, songSubmit.request_id);
+    const audioUrl = songData.audio?.url || songData.songs?.[0]?.audio?.url;
+    if (!audioUrl) throw new Error("Audio URL was not returned by the music service.");
+
+    job.status = "COMPLETED";
+    job.message = "Your song is ready.";
+    job.audio_url = audioUrl;
+    job.song_id = songData.song_id || songData.songs?.[0]?.song_id || null;
+  } catch (error) {
+    console.error("Song generation error:", error);
+    job.status = "FAILED";
+    job.message = error.message || "Song generation failed.";
+  }
+}
+
+app.post("/api/song/generate", async (req, res) => {
+  try {
+    const clientIp = String(req.headers["x-forwarded-for"] || req.socket.remoteAddress || "unknown").split(",")[0].trim();
+    if (songRateLimited(clientIp)) {
+      return res.status(429).json({ error: "Song limit reached for this network. Please try again in an hour." });
+    }
+    const theme = String(req.body.theme || "").trim();
+    const language = String(req.body.language || "Tamil");
+    const gender = String(req.body.gender || "female");
+    const style = String(req.body.style || "Tamil melody");
+    if (!theme) return res.status(400).json({ error: "Please enter a song idea." });
+    if (theme.length > 1500) return res.status(400).json({ error: "Song idea must be 1,500 characters or less." });
+    if (!["Tamil", "English", "Tamil and English"].includes(language)) {
+      return res.status(400).json({ error: "Unsupported language." });
+    }
+    if (!["male", "female"].includes(gender)) {
+      return res.status(400).json({ error: "Choose male or female voice." });
+    }
+    if (req.body.confirm_cost !== "YES") {
+      return res.status(402).json({ error: "Cost confirmation required. No song was generated." });
+    }
+    if (!process.env.FAL_KEY) {
+      return res.status(500).json({ error: "FAL_KEY is not configured in Render." });
+    }
+    const id = crypto.randomUUID();
+    songJobs.set(id, {
+      status: "PROCESSING",
+      message: "Starting song generation...",
+      title: null,
+      lyrics: null,
+      audio_url: null,
+      song_id: null
+    });
+    res.json({ success: true, id, message: "Song generation started." });
+    processSongJob(id, theme, language, gender, style);
+  } catch (error) {
+    console.error("Song submit error:", error);
+    res.status(500).json({ error: error.message || "Could not start song generation." });
+  }
+});
+
+app.get("/api/song/status/:id", (req, res) => {
+  const job = songJobs.get(req.params.id);
+  if (!job) return res.status(404).json({ error: "Song job not found." });
+  res.json({
+    status: job.status,
+    message: job.message,
+    title: job.title,
+    lyrics: job.lyrics,
+    audio_url: job.audio_url,
+    song_id: job.song_id
+  });
+});
+
 app.listen(PORT, () => {
   console.log(`Kavin AI Video Studio running on port ${PORT}`);
 });
